@@ -111,13 +111,13 @@ async function handlePost(request: AuthRequest) {
         achievements.map((achievement: any) =>
           prisma.achievement.create({
             data: {
-              studentId: student.id,
+              applicationId: application.id,
               achievementType: achievement.type,
               achievementLevel: achievement.level,
               achievementName: achievement.name,
+              achievementRank: achievement.rank,
               organizer: achievement.organizer,
               year: achievement.year,
-              rank: achievement.rank,
             },
           })
         )

@@ -5,7 +5,7 @@ import { withAuth, AuthRequest } from '@/lib/middleware'
 // GET /api/notifications - Get user notifications
 async function handleGet(request: AuthRequest) {
   try {
-    const userId = request.user?.id
+    const userId = request.user?.userId
 
     if (!userId) {
       return NextResponse.json(
@@ -76,7 +76,7 @@ async function handlePost(request: AuthRequest) {
 // PUT /api/notifications - Mark all as read
 async function handlePut(request: AuthRequest) {
   try {
-    const userId = request.user?.id
+    const userId = request.user?.userId
 
     if (!userId) {
       return NextResponse.json(

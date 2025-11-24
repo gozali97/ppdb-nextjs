@@ -20,8 +20,9 @@ async function handleGet(request: AuthRequest) {
       select: {
         id: true,
         email: true,
-        fullName: true,
         role: true,
+        phoneNumber: true,
+        isActive: true,
         createdAt: true,
         student: {
           select: {
@@ -67,12 +68,12 @@ async function handlePost(request: AuthRequest) {
     }
 
     const body = await request.json()
-    const { email, password, fullName, role: userRole } = body
+    const { email, password, phoneNumber, role: userRole } = body
 
     // Validation
-    if (!email || !password || !fullName || !userRole) {
+    if (!email || !password || !userRole) {
       return NextResponse.json(
-        { error: 'Email, password, nama lengkap, dan role harus diisi' },
+        { error: 'Email, password, dan role harus diisi' },
         { status: 400 }
       )
     }
@@ -96,15 +97,15 @@ async function handlePost(request: AuthRequest) {
     const user = await prisma.user.create({
       data: {
         email,
-        password: hashedPassword,
-        fullName,
+        passwordHash: hashedPassword,
+        phoneNumber: phoneNumber || null,
         role: userRole,
       },
       select: {
         id: true,
         email: true,
-        fullName: true,
         role: true,
+        phoneNumber: true,
         createdAt: true,
       },
     })

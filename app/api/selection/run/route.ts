@@ -57,12 +57,12 @@ async function handlePost(request: AuthRequest) {
         student: {
           include: {
             user: true,
-            achievements: true,
-            grades: true,
           },
         },
         schoolChoice1: true,
         majorChoice1: true,
+        achievements: true,
+        grades: true,
       },
     })
 
@@ -73,12 +73,8 @@ async function handlePost(request: AuthRequest) {
       )
     }
 
-    // Get scoring weights (atau default jika tidak ada)
-    const weights = await prisma.scoringWeight.findFirst({
-      where: { schoolId, isActive: true },
-    })
-
-    const defaultWeights = {
+    // Use default scoring weights
+    const scoreWeights = {
       zonasiDistance: 70,
       zonasiGrade: 30,
       prestasiGrade: 60,
@@ -88,11 +84,14 @@ async function handlePost(request: AuthRequest) {
       perpindahanGrade: 100,
     }
 
-    const scoreWeights = weights || defaultWeights
-
     // Calculate scores for each application
     const scoredApplications = applications.map((app) => {
       let totalScore = 0
+
+      // Calculate average grade from grades
+      const averageGrade = app.grades.length > 0
+        ? app.grades.reduce((sum, g) => sum + g.score, 0) / app.grades.length
+        : 0
 
       // Calculate based on pathway
       switch (app.pathway) {
@@ -100,7 +99,7 @@ async function handlePost(request: AuthRequest) {
           totalScore = calculateZonasiScore(
             {
               distance: 5, // TODO: Calculate actual distance from student address
-              averageGrade: app.student.grades[0]?.semester5Average || 0,
+              averageGrade,
             },
             {
               distanceWeight: scoreWeights.zonasiDistance,
@@ -112,10 +111,10 @@ async function handlePost(request: AuthRequest) {
         case 'PRESTASI':
           totalScore = calculatePrestasiScore(
             {
-              averageGrade: app.student.grades[0]?.semester5Average || 0,
-              achievements: app.student.achievements.map(a => ({
+              averageGrade,
+              achievements: app.achievements.map((a: any) => ({
                 level: a.achievementLevel,
-                rank: parseInt(a.rank) || 0,
+                rank: parseInt(a.achievementRank) || 0,
               })),
             },
             {
@@ -129,7 +128,7 @@ async function handlePost(request: AuthRequest) {
           totalScore = calculateAfirmasiScore(
             {
               hasKIP: true, // TODO: Check from documents
-              averageGrade: app.student.grades[0]?.semester5Average || 0,
+              averageGrade,
             },
             {
               kipWeight: scoreWeights.afirmasiScore,
@@ -140,7 +139,7 @@ async function handlePost(request: AuthRequest) {
 
         case 'PERPINDAHAN_TUGAS':
           totalScore = calculatePerpindahanScore({
-            averageGrade: app.student.grades[0]?.semester5Average || 0,
+            averageGrade,
           })
           break
       }
@@ -151,6 +150,7 @@ async function handlePost(request: AuthRequest) {
         totalScore,
         pathway: app.pathway,
         majorChoiceId: app.majorChoice1Id,
+        rankInSchool: 0,
       }
     })
 
@@ -159,7 +159,7 @@ async function handlePost(request: AuthRequest) {
 
     // Assign rank
     scoredApplications.forEach((app, index) => {
-      app['rankInSchool'] = index + 1
+      app.rankInSchool = index + 1
     })
 
     // Save scores to database
@@ -171,13 +171,14 @@ async function handlePost(request: AuthRequest) {
           },
           create: {
             applicationId: scored.applicationId,
+            pathway: scored.pathway,
             totalScore: scored.totalScore,
-            rankInSchool: scored['rankInSchool'],
+            rankInSchool: scored.rankInSchool,
             calculatedAt: new Date(),
           },
           update: {
             totalScore: scored.totalScore,
-            rankInSchool: scored['rankInSchool'],
+            rankInSchool: scored.rankInSchool,
             calculatedAt: new Date(),
           },
         })
@@ -203,11 +204,11 @@ async function handlePost(request: AuthRequest) {
             schoolId: schoolId,
             majorId: app.majorChoiceId || undefined,
             selectionResult: 'ACCEPTED',
-            announcedAt: new Date(),
+            selectionDate: new Date(),
           },
           update: {
             selectionResult: 'ACCEPTED',
-            announcedAt: new Date(),
+            selectionDate: new Date(),
           },
         })
       ),
@@ -222,11 +223,11 @@ async function handlePost(request: AuthRequest) {
             schoolId: schoolId,
             majorId: app.majorChoiceId || undefined,
             selectionResult: 'WAITING_LIST',
-            announcedAt: new Date(),
+            selectionDate: new Date(),
           },
           update: {
             selectionResult: 'WAITING_LIST',
-            announcedAt: new Date(),
+            selectionDate: new Date(),
           },
         })
       ),
@@ -241,11 +242,11 @@ async function handlePost(request: AuthRequest) {
             schoolId: schoolId,
             majorId: app.majorChoiceId || undefined,
             selectionResult: 'NOT_SELECTED',
-            announcedAt: new Date(),
+            selectionDate: new Date(),
           },
           update: {
             selectionResult: 'NOT_SELECTED',
-            announcedAt: new Date(),
+            selectionDate: new Date(),
           },
         })
       ),
@@ -314,7 +315,7 @@ async function handleGet(request: AuthRequest) {
     // Get recent selections
     const recentSelections = await prisma.selection.findMany({
       take: 10,
-      orderBy: { announcedAt: 'desc' },
+      orderBy: { selectionDate: 'desc' },
       include: {
         application: {
           include: {

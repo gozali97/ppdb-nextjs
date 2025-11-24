@@ -8,7 +8,7 @@ async function handlePut(
   { params }: { params: { id: string } }
 ) {
   try {
-    const userId = request.user?.id
+    const userId = request.user?.userId
 
     if (!userId) {
       return NextResponse.json(
@@ -58,7 +58,7 @@ async function handleDelete(
   { params }: { params: { id: string } }
 ) {
   try {
-    const userId = request.user?.id
+    const userId = request.user?.userId
 
     if (!userId) {
       return NextResponse.json(

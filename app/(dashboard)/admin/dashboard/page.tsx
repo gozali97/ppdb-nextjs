@@ -144,7 +144,7 @@ export default function SuperAdminDashboard() {
             title="Total Siswa"
             value={stats.overview.totalStudents}
             icon="🎓"
-            color="yellow"
+            color="orange"
           />
           <StatCard
             title="Total Seleksi"

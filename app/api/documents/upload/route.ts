@@ -83,11 +83,17 @@ async function handlePost(request: AuthRequest) {
     const buffer = Buffer.from(bytes)
     await writeFile(filePath, buffer)
 
-    // Create document record
+    // Create document record - applicationId is required
+    if (!applicationId) {
+      return NextResponse.json(
+        { error: 'Application ID diperlukan' },
+        { status: 400 }
+      )
+    }
+
     const document = await prisma.document.create({
       data: {
-        studentId: student.id,
-        applicationId: applicationId || undefined,
+        applicationId,
         documentType,
         fileName,
         filePath: `/uploads/documents/${fileName}`,
@@ -134,7 +140,11 @@ async function handleGet(request: AuthRequest) {
     }
 
     const documents = await prisma.document.findMany({
-      where: { studentId: student.id },
+      where: { 
+        application: {
+          studentId: student.id,
+        },
+      },
       orderBy: { createdAt: 'desc' },
     })
 

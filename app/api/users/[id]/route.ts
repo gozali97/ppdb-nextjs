@@ -23,8 +23,9 @@ async function handleGet(
       select: {
         id: true,
         email: true,
-        fullName: true,
         role: true,
+        phoneNumber: true,
+        isActive: true,
         createdAt: true,
         student: {
           select: {
@@ -78,7 +79,7 @@ async function handlePut(
     }
 
     const body = await request.json()
-    const { email, password, fullName, role: userRole } = body
+    const { email, password, phoneNumber, role: userRole } = body
 
     // Check if user exists
     const existingUser = await prisma.user.findUnique({
@@ -109,10 +110,10 @@ async function handlePut(
     // Prepare update data
     const updateData: any = {}
     if (email) updateData.email = email
-    if (fullName) updateData.fullName = fullName
+    if (phoneNumber !== undefined) updateData.phoneNumber = phoneNumber
     if (userRole) updateData.role = userRole
     if (password) {
-      updateData.password = await hashPassword(password)
+      updateData.passwordHash = await hashPassword(password)
     }
 
     // Update user
@@ -122,8 +123,8 @@ async function handlePut(
       select: {
         id: true,
         email: true,
-        fullName: true,
         role: true,
+        phoneNumber: true,
         createdAt: true,
       },
     })
@@ -145,7 +146,7 @@ async function handleDelete(
 ) {
   try {
     const role = request.user?.role
-    const currentUserId = request.user?.id
+    const currentUserId = request.user?.userId
 
     if (role !== 'SUPER_ADMIN') {
       return NextResponse.json(

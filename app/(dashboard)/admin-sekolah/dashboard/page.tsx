@@ -151,7 +151,7 @@ export default function AdminSekolahDashboard() {
             title="Perlu Verifikasi"
             value={stats.pendingVerification}
             icon="⏳"
-            color="yellow"
+            color="orange"
           />
           <StatCard
             title="Terverifikasi"

@@ -59,8 +59,8 @@ export function calculateTotalAchievementScore(
   return scores.reduce((sum, score) => sum + score, 0) / scores.length
 }
 
-// Hitung skor afirmasi
-export function calculateAfirmasiScore(
+// Hitung skor afirmasi (legacy)
+export function calculateAfirmasiScoreLegacy(
   hasKIP: boolean,
   hasPKH: boolean,
   hasSKTM: boolean
@@ -70,6 +70,17 @@ export function calculateAfirmasiScore(
   if (hasPKH) return 85
   if (hasSKTM) return 80
   return 0
+}
+
+// Hitung skor afirmasi dengan bobot custom
+export function calculateAfirmasiScore(
+  data: { hasKIP: boolean; averageGrade: number },
+  weights: { kipWeight: number; gradeWeight: number }
+): number {
+  const kipScore = data.hasKIP ? 100 : 0
+  const gradeScore = calculateGradeScore(data.averageGrade)
+  
+  return (kipScore * weights.kipWeight + gradeScore * weights.gradeWeight) / 100
 }
 
 // Hitung skor total berdasarkan jalur
@@ -124,4 +135,36 @@ export function rankApplications(
     // Final tie-breaker: Earlier submission
     return a.submittedAt.getTime() - b.submittedAt.getTime()
   })
+}
+
+// Calculate zonasi score with custom weights
+export function calculateZonasiScore(
+  data: { distance: number; averageGrade: number },
+  weights: { distanceWeight: number; gradeWeight: number }
+): number {
+  const distanceScore = calculateDistanceScore(data.distance)
+  const gradeScore = calculateGradeScore(data.averageGrade)
+  
+  return (distanceScore * weights.distanceWeight + gradeScore * weights.gradeWeight) / 100
+}
+
+// Calculate prestasi score with custom weights
+export function calculatePrestasiScore(
+  data: { averageGrade: number; achievements: { level: string; rank: number }[] },
+  weights: { gradeWeight: number; achievementWeight: number }
+): number {
+  const gradeScore = calculateGradeScore(data.averageGrade)
+  const achievementScore = calculateTotalAchievementScore(
+    data.achievements.map(a => ({
+      achievementLevel: a.level,
+      achievementRank: a.rank.toString()
+    }))
+  )
+  
+  return (gradeScore * weights.gradeWeight + achievementScore * weights.achievementWeight) / 100
+}
+
+// Calculate perpindahan tugas score
+export function calculatePerpindahanScore(data: { averageGrade: number }): number {
+  return calculateGradeScore(data.averageGrade)
 }

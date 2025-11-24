@@ -25,9 +25,13 @@ async function handleGet(
     const document = await prisma.document.findUnique({
       where: { id: documentId },
       include: {
-        student: {
+        application: {
           include: {
-            user: true,
+            student: {
+              include: {
+                user: true,
+              },
+            },
           },
         },
       },
@@ -41,7 +45,7 @@ async function handleGet(
     }
 
     // Authorization: only owner or admin can view
-    if (role === 'SISWA' && document.student.userId !== userId) {
+    if (role === 'SISWA' && document.application.student.userId !== userId) {
       return NextResponse.json(
         { error: 'Tidak memiliki akses' },
         { status: 403 }
@@ -78,7 +82,15 @@ async function handleDelete(
     const document = await prisma.document.findUnique({
       where: { id: documentId },
       include: {
-        student: true,
+        application: {
+          include: {
+            student: {
+              include: {
+                user: true,
+              },
+            },
+          },
+        },
       },
     })
 
@@ -90,7 +102,7 @@ async function handleDelete(
     }
 
     // Authorization: only owner can delete
-    if (document.student.userId !== userId) {
+    if (document.application.student.userId !== userId) {
       return NextResponse.json(
         { error: 'Tidak memiliki akses' },
         { status: 403 }
@@ -159,7 +171,7 @@ async function handlePut(
       where: { id: documentId },
       data: {
         verificationStatus,
-        verificationNotes,
+        notes: verificationNotes,
         verifiedAt: new Date(),
       },
     })

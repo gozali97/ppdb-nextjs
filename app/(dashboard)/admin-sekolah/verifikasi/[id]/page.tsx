@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import Link from 'next/link'
 import Navbar from '@/components/dashboard/Navbar'
@@ -66,26 +66,7 @@ export default function VerifikasiDetailPage() {
   const [verifying, setVerifying] = useState<string | null>(null)
   const [notes, setNotes] = useState<Record<string, string>>({})
 
-  useEffect(() => {
-    const token = localStorage.getItem('accessToken')
-    const userData = localStorage.getItem('user')
-
-    if (!token || !userData) {
-      router.push('/login')
-      return
-    }
-
-    const parsedUser = JSON.parse(userData)
-    if (parsedUser.role !== 'ADMIN_SEKOLAH') {
-      router.push('/login')
-      return
-    }
-
-    setUser(parsedUser)
-    fetchApplication(token)
-  }, [router, applicationId])
-
-  const fetchApplication = async (token: string) => {
+  const fetchApplication = useCallback(async (token: string) => {
     try {
       const response = await fetch(`/api/applications/${applicationId}`, {
         headers: {
@@ -108,7 +89,26 @@ export default function VerifikasiDetailPage() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [applicationId, router])
+
+  useEffect(() => {
+    const token = localStorage.getItem('accessToken')
+    const userData = localStorage.getItem('user')
+
+    if (!token || !userData) {
+      router.push('/login')
+      return
+    }
+
+    const parsedUser = JSON.parse(userData)
+    if (parsedUser.role !== 'ADMIN_SEKOLAH') {
+      router.push('/login')
+      return
+    }
+
+    setUser(parsedUser)
+    fetchApplication(token)
+  }, [router, applicationId, fetchApplication])
 
   const handleVerifyDocument = async (documentId: string, status: 'APPROVED' | 'REJECTED') => {
     const token = localStorage.getItem('accessToken')
