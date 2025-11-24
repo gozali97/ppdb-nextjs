@@ -1,0 +1,440 @@
+// Prisma Schema untuk Sistem PPDB Online
+// Note: SQLite tidak support enum native, jadi menggunakan String dengan validasi di application layer
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// User Model
+// Role values: SUPER_ADMIN, ADMIN_SEKOLAH, OPERATOR, VERIFIKATOR, SISWA
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  passwordHash  String
+  role          String   @default("SISWA")
+  phoneNumber   String?
+  isActive      Boolean  @default(true)
+  isVerified    Boolean  @default(false)
+  verificationToken String?
+  resetToken    String?
+  resetTokenExpiry DateTime?
+  lastLogin     DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  student       Student?
+  adminSchool   AdminSchool?
+  auditLogs     AuditLog[]
+  notifications Notification[]
+  verifications Document[] @relation("Verifier")
+
+  @@index([email])
+}
+
+// School Model
+// level values: SD, SMP, SMA, SMK
+// status values: NEGERI, SWASTA
+// accreditation values: A, B, C, BELUM_TERAKREDITASI
+model School {
+  id              String          @id @default(cuid())
+  npsn            String          @unique
+  name            String
+  level           String
+  status          String
+  accreditation   String
+  nss             String?
+  nis             String?
+  address         String
+  kelurahan       String
+  kecamatan       String
+  kabupaten       String
+  provinsi        String
+  postalCode      String?
+  latitude        Float?
+  longitude       Float?
+  phoneNumber     String?
+  email           String?
+  website         String?
+  principalName   String?
+  totalTeachers   Int?
+  totalStaff      Int?
+  quotaTotal      Int             @default(0)
+  quotaZonasi     Int             @default(0)
+  quotaPrestasi   Int             @default(0)
+  quotaAfirmasi   Int             @default(0)
+  quotaPerpindahan Int            @default(0)
+  isActive        Boolean         @default(true)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  majors          SchoolMajor[]
+  applications    Application[]
+  adminSchools    AdminSchool[]
+  selections      Selection[]
+  zones           Zone[]
+
+  @@index([npsn])
+  @@index([level])
+}
+
+// School Major (Jurusan)
+model SchoolMajor {
+  id          String   @id @default(cuid())
+  schoolId    String
+  majorCode   String
+  majorName   String
+  description String?
+  quota       Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  school       School        @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  applications Application[]
+  selections   Selection[]
+
+  @@index([schoolId])
+}
+
+// Admin School (untuk admin sekolah)
+model AdminSchool {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  schoolId  String
+  position  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([schoolId])
+}
+
+// Student Model
+// gender values: LAKI_LAKI, PEREMPUAN
+model Student {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  nik          String   @unique
+  nisn         String   @unique
+  fullName     String
+  birthPlace   String
+  birthDate    DateTime
+  gender       String
+  religion     String
+  nationality  String   @default("Indonesia")
+  address      String
+  rtRw         String
+  kelurahan    String
+  kecamatan    String
+  kabupaten    String
+  provinsi     String
+  postalCode   String?
+  phoneNumber  String?
+  photoUrl     String?
+  childOrder   Int?
+  totalSiblings Int?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parents      Parent[]
+  applications Application[]
+
+  @@index([userId])
+  @@index([nik])
+  @@index([nisn])
+}
+
+// Parent Model
+model Parent {
+  id          String   @id @default(cuid())
+  studentId   String
+  parentType  String
+  nik         String?
+  fullName    String
+  education   String?
+  occupation  String?
+  income      Int?
+  phoneNumber String?
+  address     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId])
+}
+
+// Application (Pendaftaran)
+// pathway values: ZONASI, PRESTASI, AFIRMASI, PERPINDAHAN_TUGAS
+// status values: DRAFT, SUBMITTED, UNDER_VERIFICATION, VERIFIED, REJECTED, SELECTED, NOT_SELECTED, CONFIRMED, DECLINED
+model Application {
+  id                  String            @id @default(cuid())
+  registrationNumber  String            @unique
+  studentId           String
+  academicYear        String
+  pathway             String
+  schoolChoice1Id     String
+  schoolChoice2Id     String?
+  schoolChoice3Id     String?
+  majorChoice1Id      String?
+  majorChoice2Id      String?
+  majorChoice3Id      String?
+  status              String            @default("DRAFT")
+  submittedAt         DateTime?
+  verifiedAt          DateTime?
+  rejectionReason     String?
+  notes               String?
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+
+  student        Student        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  schoolChoice1  School         @relation(fields: [schoolChoice1Id], references: [id])
+  majorChoice1   SchoolMajor?   @relation(fields: [majorChoice1Id], references: [id])
+  documents      Document[]
+  grades         Grade[]
+  achievements   Achievement[]
+  scores         Score?
+  selection      Selection?
+  payment        Payment?
+
+  @@index([studentId])
+  @@index([registrationNumber])
+  @@index([status])
+  @@index([pathway])
+}
+
+// Document Model
+// documentType values: KARTU_KELUARGA, AKTA_KELAHIRAN, IJAZAH, SKHUN, RAPOR, FOTO, KIP, PKH, SKTM, SURAT_PRESTASI, SERTIFIKAT
+// verificationStatus values: PENDING, APPROVED, REJECTED, NEED_REVISION
+model Document {
+  id                 String             @id @default(cuid())
+  applicationId      String
+  documentType       String
+  fileName           String
+  filePath           String
+  fileSize           Int
+  mimeType           String
+  verificationStatus String             @default("PENDING")
+  verifiedBy         String?
+  verifiedAt         DateTime?
+  rejectionReason    String?
+  notes              String?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  verifier    User?       @relation("Verifier", fields: [verifiedBy], references: [id])
+
+  @@index([applicationId])
+  @@index([verificationStatus])
+}
+
+// Grade (Nilai Rapor)
+model Grade {
+  id            String   @id @default(cuid())
+  applicationId String
+  semester      Int
+  subject       String
+  score         Float
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId])
+}
+
+// Achievement (Prestasi)
+// achievementType values: AKADEMIK, NON_AKADEMIK
+// achievementLevel values: SEKOLAH, KECAMATAN, KABUPATEN, PROVINSI, NASIONAL, INTERNASIONAL
+model Achievement {
+  id               String           @id @default(cuid())
+  applicationId    String
+  achievementType  String
+  achievementLevel String
+  achievementRank  String
+  achievementName  String
+  organizer        String
+  year             Int
+  certificateFile  String?
+  points           Float            @default(0)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId])
+}
+
+// Score (Hasil Perhitungan Skor)
+// pathway values: ZONASI, PRESTASI, AFIRMASI, PERPINDAHAN_TUGAS
+model Score {
+  id              String   @id @default(cuid())
+  applicationId   String   @unique
+  pathway         String
+  distanceKm      Float?
+  distanceScore   Float    @default(0)
+  gradeAverage    Float    @default(0)
+  gradeScore      Float    @default(0)
+  achievementScore Float   @default(0)
+  afirmasiScore   Float    @default(0)
+  totalScore      Float    @default(0)
+  rankInSchool    Int?
+  rankInPathway   Int?
+  calculatedAt    DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId])
+  @@index([totalScore])
+}
+
+// Selection (Hasil Seleksi)
+// selectionResult values: ACCEPTED, WAITING_LIST, NOT_ACCEPTED
+model Selection {
+  id                 String          @id @default(cuid())
+  applicationId      String          @unique
+  schoolId           String
+  majorId            String?
+  selectionResult    String
+  selectionDate      DateTime
+  confirmationStatus String?
+  confirmedAt        DateTime?
+  notes              String?
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  application Application  @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  school      School       @relation(fields: [schoolId], references: [id])
+  major       SchoolMajor? @relation(fields: [majorId], references: [id])
+
+  @@index([applicationId])
+  @@index([schoolId])
+  @@index([selectionResult])
+}
+
+// Payment (Pembayaran)
+// paymentStatus values: PENDING, PAID, EXPIRED, REFUNDED
+model Payment {
+  id              String        @id @default(cuid())
+  applicationId   String        @unique
+  invoiceNumber   String        @unique
+  amount          Int
+  paymentMethod   String?
+  paymentStatus   String        @default("PENDING")
+  paymentDate     DateTime?
+  transactionId   String?
+  expiryDate      DateTime
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId])
+  @@index([invoiceNumber])
+}
+
+// Notification Model
+// type values: INFO, SUCCESS, WARNING, ERROR
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  title     String
+  message   String
+  type      String           @default("INFO")
+  isRead    Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([isRead])
+}
+
+// Audit Log
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  action     String
+  entityType String
+  entityId   String?
+  oldValue   String?
+  newValue   String?
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([entityType])
+  @@index([createdAt])
+}
+
+// System Configuration
+model SystemConfig {
+  id          String   @id @default(cuid())
+  configKey   String   @unique
+  configValue String
+  description String?
+  updatedBy   String?
+  updatedAt   DateTime @updatedAt
+
+  @@index([configKey])
+}
+
+// Registration Period
+// pathway values: ZONASI, PRESTASI, AFIRMASI, PERPINDAHAN_TUGAS
+model RegistrationPeriod {
+  id               String   @id @default(cuid())
+  academicYear     String
+  pathway          String
+  startDate        DateTime
+  endDate          DateTime
+  announcementDate DateTime
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([academicYear])
+  @@index([pathway])
+}
+
+// Scoring Weights
+// pathway values: ZONASI, PRESTASI, AFIRMASI, PERPINDAHAN_TUGAS
+model ScoringWeight {
+  id          String   @id @default(cuid())
+  pathway     String
+  weightType  String
+  weightValue Float
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([pathway])
+}
+
+// Zone (Wilayah Zonasi)
+model Zone {
+  id            String   @id @default(cuid())
+  zoneName      String
+  schoolId      String
+  kelurahanList String
+  radiusKm      Float
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId])
+}
